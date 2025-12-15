@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LineFuse</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .toolbar {
+            background: #fff;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .toolbar label {
+            font-weight: 500;
+            color: #555;
+        }
+
+        .toolbar select, .toolbar input {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        .toolbar input[type="text"] {
+            width: 60px;
+        }
+
+        .toolbar button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .btn-primary {
+            background: #007bff;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #0056b3;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #545b62;
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #1e7e34;
+        }
+
+        .section {
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        .section-header {
+            background: #f8f9fa;
+            padding: 10px 15px;
+            border-bottom: 1px solid #eee;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .section-body {
+            padding: 15px;
+        }
+
+        .paste-area {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .paste-area textarea {
+            width: 100%;
+            height: 80px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 13px;
+            resize: vertical;
+        }
+
+        .paste-area h3 {
+            font-size: 14px;
+            color: #555;
+            margin-bottom: 8px;
+        }
+
+        .diff-area {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .diff-panel {
+            border: 1px solid #eee;
+            border-radius: 4px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .diff-panel h3 {
+            font-size: 14px;
+            color: #555;
+            padding: 10px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #eee;
+            position: sticky;
+            top: 0;
+        }
+
+        .diff-item {
+            padding: 6px 10px;
+            border-bottom: 1px solid #f0f0f0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .diff-item:last-child {
+            border-bottom: none;
+        }
+
+        .diff-item label {
+            font-family: monospace;
+            font-size: 13px;
+            cursor: pointer;
+            flex: 1;
+        }
+
+        .diff-item.no-item {
+            color: #999;
+            font-style: italic;
+            padding-left: 30px;
+        }
+
+        .diff-item input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+        }
+
+        .output-area textarea {
+            width: 100%;
+            height: 80px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 13px;
+            background: #fafafa;
+        }
+
+        .spacer {
+            flex: 1;
+        }
+
+        .status {
+            padding: 10px;
+            text-align: center;
+            color: #666;
+            font-size: 13px;
+        }
+
+        .highlight-left {
+            background: #fff3cd;
+        }
+
+        .highlight-right {
+            background: #d4edda;
+        }
+
+        .highlight-both {
+            background: #fff;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>LineFuse</h1>
+
+        <!-- Toolbar -->
+        <div class="toolbar">
+            <label for="delimiter">Delimiter:</label>
+            <select id="delimiter">
+                <option value=",">Comma (,)</option>
+                <option value=";">Semicolon (;)</option>
+                <option value=":">Colon (:)</option>
+                <option value="|">Pipe (|)</option>
+                <option value=" ">Space</option>
+                <option value="&#9;">Tab</option>
+            </select>
+
+            <label for="customDelimiter">Custom:</label>
+            <input type="text" id="customDelimiter" placeholder="">
+
+            <button class="btn-primary" onclick="parseInputs()">Parse</button>
+            <button class="btn-secondary" onclick="clearAll()">Clear</button>
+            <button class="btn-secondary" onclick="selectAll()">Select All</button>
+            <button class="btn-secondary" onclick="deselectAll()">Deselect All</button>
+
+            <div class="spacer"></div>
+
+            <button class="btn-success" onclick="copyOutput()">Copy Output</button>
+        </div>
+
+        <!-- Paste Area -->
+        <div class="section">
+            <div class="section-header">Paste Area</div>
+            <div class="section-body paste-area">
+                <div>
+                    <h3>Left (Base)</h3>
+                    <textarea id="leftInput" placeholder="Paste first line here..."></textarea>
+                </div>
+                <div>
+                    <h3>Right (Incoming)</h3>
+                    <textarea id="rightInput" placeholder="Paste second line here..."></textarea>
+                </div>
+            </div>
+        </div>
+
+        <!-- Diff Area -->
+        <div class="section">
+            <div class="section-header">Diff Area - Select items to include</div>
+            <div class="section-body diff-area">
+                <div class="diff-panel">
+                    <h3>Left Items</h3>
+                    <div id="leftDiff"></div>
+                </div>
+                <div class="diff-panel">
+                    <h3>Right Items</h3>
+                    <div id="rightDiff"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Output Area -->
+        <div class="section">
+            <div class="section-header">Output</div>
+            <div class="section-body output-area">
+                <textarea id="output" readonly placeholder="Merged output will appear here..."></textarea>
+            </div>
+        </div>
+
+        <div class="status" id="status"></div>
+    </div>
+
+    <script>
+        let diffItems = [];
+
+        function getDelimiter() {
+            const custom = document.getElementById('customDelimiter').value;
+            if (custom) return custom;
+            return document.getElementById('delimiter').value;
+        }
+
+        function parse(text, delimiter) {
+            if (!text.trim()) return [];
+            return text.split(delimiter)
+                .map(item => item.trim())
+                .filter(item => item.length > 0);
+        }
+
+        function compare(leftItems, rightItems) {
+            const leftSet = new Set(leftItems);
+            const rightSet = new Set(rightItems);
+            const result = [];
+            const seen = new Set();
+
+            // Process left items first
+            for (const item of leftItems) {
+                if (!seen.has(item)) {
+                    result.push({
+                        value: item,
+                        inLeft: true,
+                        inRight: rightSet.has(item),
+                        selected: true
+                    });
+                    seen.add(item);
+                }
+            }
+
+            // Add right-only items
+            for (const item of rightItems) {
+                if (!seen.has(item)) {
+                    result.push({
+                        value: item,
+                        inLeft: false,
+                        inRight: true,
+                        selected: true
+                    });
+                    seen.add(item);
+                }
+            }
+
+            return result;
+        }
+
+        function parseInputs() {
+            const delimiter = getDelimiter();
+            const leftText = document.getElementById('leftInput').value;
+            const rightText = document.getElementById('rightInput').value;
+
+            const leftItems = parse(leftText, delimiter);
+            const rightItems = parse(rightText, delimiter);
+
+            diffItems = compare(leftItems, rightItems);
+
+            displayDiff();
+            updateOutput();
+            updateStatus(`Parsed ${diffItems.length} unique items`);
+        }
+
+        function displayDiff() {
+            const leftDiff = document.getElementById('leftDiff');
+            const rightDiff = document.getElementById('rightDiff');
+
+            leftDiff.innerHTML = '';
+            rightDiff.innerHTML = '';
+
+            diffItems.forEach((item, index) => {
+                // Left side
+                const leftDiv = document.createElement('div');
+                leftDiv.className = 'diff-item';
+
+                if (item.inLeft) {
+                    if (item.inLeft && item.inRight) {
+                        leftDiv.classList.add('highlight-both');
+                    } else {
+                        leftDiv.classList.add('highlight-left');
+                    }
+
+                    const checkbox = document.createElement('input');
+                    checkbox.type = 'checkbox';
+                    checkbox.checked = item.selected;
+                    checkbox.id = `left-${index}`;
+                    checkbox.onchange = () => onCheckboxChange(index);
+
+                    const label = document.createElement('label');
+                    label.htmlFor = `left-${index}`;
+                    label.textContent = item.value;
+
+                    leftDiv.appendChild(checkbox);
+                    leftDiv.appendChild(label);
+                } else {
+                    leftDiv.classList.add('no-item');
+                    leftDiv.textContent = '(no)';
+                }
+
+                leftDiff.appendChild(leftDiv);
+
+                // Right side
+                const rightDiv = document.createElement('div');
+                rightDiv.className = 'diff-item';
+
+                if (item.inRight) {
+                    if (item.inLeft && item.inRight) {
+                        rightDiv.classList.add('highlight-both');
+                    } else {
+                        rightDiv.classList.add('highlight-right');
+                    }
+
+                    const checkbox = document.createElement('input');
+                    checkbox.type = 'checkbox';
+                    checkbox.checked = item.selected;
+                    checkbox.id = `right-${index}`;
+                    checkbox.onchange = () => onCheckboxChange(index);
+
+                    const label = document.createElement('label');
+                    label.htmlFor = `right-${index}`;
+                    label.textContent = item.value;
+
+                    rightDiv.appendChild(checkbox);
+                    rightDiv.appendChild(label);
+                } else {
+                    rightDiv.classList.add('no-item');
+                    rightDiv.textContent = '(no)';
+                }
+
+                rightDiff.appendChild(rightDiv);
+            });
+        }
+
+        function onCheckboxChange(index) {
+            diffItems[index].selected = !diffItems[index].selected;
+
+            // Sync both checkboxes
+            const leftCb = document.getElementById(`left-${index}`);
+            const rightCb = document.getElementById(`right-${index}`);
+            if (leftCb) leftCb.checked = diffItems[index].selected;
+            if (rightCb) rightCb.checked = diffItems[index].selected;
+
+            updateOutput();
+        }
+
+        function updateOutput() {
+            const delimiter = getDelimiter();
+            const selected = diffItems
+                .filter(item => item.selected)
+                .map(item => item.value);
+            document.getElementById('output').value = selected.join(delimiter);
+        }
+
+        function selectAll() {
+            diffItems.forEach((item, index) => {
+                item.selected = true;
+                const leftCb = document.getElementById(`left-${index}`);
+                const rightCb = document.getElementById(`right-${index}`);
+                if (leftCb) leftCb.checked = true;
+                if (rightCb) rightCb.checked = true;
+            });
+            updateOutput();
+            updateStatus('All items selected');
+        }
+
+        function deselectAll() {
+            diffItems.forEach((item, index) => {
+                item.selected = false;
+                const leftCb = document.getElementById(`left-${index}`);
+                const rightCb = document.getElementById(`right-${index}`);
+                if (leftCb) leftCb.checked = false;
+                if (rightCb) rightCb.checked = false;
+            });
+            updateOutput();
+            updateStatus('All items deselected');
+        }
+
+        function clearAll() {
+            document.getElementById('leftInput').value = '';
+            document.getElementById('rightInput').value = '';
+            document.getElementById('leftDiff').innerHTML = '';
+            document.getElementById('rightDiff').innerHTML = '';
+            document.getElementById('output').value = '';
+            diffItems = [];
+            updateStatus('Cleared');
+        }
+
+        function copyOutput() {
+            const output = document.getElementById('output');
+            output.select();
+            document.execCommand('copy');
+
+            // Also use modern clipboard API if available
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(output.value);
+            }
+
+            updateStatus('Copied to clipboard!');
+        }
+
+        function updateStatus(message) {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            setTimeout(() => {
+                if (status.textContent === message) {
+                    status.textContent = '';
+                }
+            }, 2000);
+        }
+
+        // Auto-parse when delimiter changes
+        document.getElementById('delimiter').onchange = parseInputs;
+
+        // Parse on Enter key in input areas
+        document.getElementById('leftInput').onkeydown = (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                parseInputs();
+            }
+        };
+        document.getElementById('rightInput').onkeydown = (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                parseInputs();
+            }
+        };
+    </script>
+</body>
+</html>
